@@ -1,0 +1,63 @@
+name: Static APK Analysis
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/analyze-fifa-apk.yml"
+      - "tools/analyze_apk.py"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip curl python3
+          curl -fL --retry 3 -o jadx.zip https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip
+          mkdir jadx-dist
+          unzip -q jadx.zip -d jadx-dist
+          curl -fL --retry 3 -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+
+      - name: Download and verify the published APK
+        env:
+          APK_URL: https://github.com/afifcaranks-rgb/FIFA-22-project-private-server/releases/download/FIFA/com.ea.gp.fifamobile_14.0.02-30192_minAPI23.arm64-v8a.nodpi._apkmirror.com.apk
+          EXPECTED_SHA256: 64e0a46c81dd77500c248561b56856deb43aa9bbe3d0d8b03f85f57c8696e18c
+        run: |
+          mkdir -p analysis-work analysis-report
+          curl -fL --retry 3 "$APK_URL" -o analysis-work/input.apk
+          echo "$EXPECTED_SHA256  analysis-work/input.apk" | sha256sum -c -
+
+      - name: Decode manifest and resources
+        run: |
+          java -jar apktool.jar d -f analysis-work/input.apk -o analysis-work/apktool
+
+      - name: Decompile application code
+        run: |
+          chmod +x jadx-dist/bin/jadx
+          jadx-dist/bin/jadx --no-res --show-bad-code -d analysis-work/jadx analysis-work/input.apk
+
+      - name: Build safe analysis summary
+        run: python3 tools/analyze_apk.py
+
+      - name: Upload analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: fifa-mobile-static-analysis
+          path: analysis-report/
+          if-no-files-found: error
+          retention-days: 7
