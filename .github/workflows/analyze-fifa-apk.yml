@@ -49,7 +49,15 @@ jobs:
       - name: Decompile application code
         run: |
           chmod +x jadx-dist/bin/jadx
+          set +e
           jadx-dist/bin/jadx --no-res --show-bad-code -d analysis-work/jadx analysis-work/input.apk
+          JADX_EXIT=$?
+          set -e
+          if [ ! -d analysis-work/jadx/sources ]; then
+            echo "JADX tidak menghasilkan folder sources (exit $JADX_EXIT)"
+            exit 1
+          fi
+          echo "JADX menghasilkan source; beberapa class gagal didekompilasi (exit $JADX_EXIT), lanjutkan laporan parsial."
 
       - name: Build safe analysis summary
         run: python3 tools/analyze_apk.py
