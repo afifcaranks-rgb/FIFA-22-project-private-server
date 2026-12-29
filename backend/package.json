@@ -1,0 +1,14 @@
+{
+  "name": "fifa-private-server-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent local testing API prototype",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
